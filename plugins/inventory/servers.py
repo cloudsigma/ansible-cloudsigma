@@ -183,16 +183,85 @@ def read_collection(client, detail=False):
     return items
 
 
-def tags_by_server(tags):
+def tags_by_server(tags, servers=None):
+    """Project tags from the authoritative list, with safe legacy reverse-link fallback."""
     result = {}
+    tag_names = {}
+    require_tag_uuids = servers is not None and any('tags' in server for server in servers)
     for tag in tags:
         if not isinstance(tag.get('name'), str) or not isinstance(tag.get('resources'), list):
             raise InvalidData('a tag is malformed')
+        tag_name = tag['name']
+        if require_tag_uuids:
+            try:
+                tag_uuid = str(uuid.UUID(tag['uuid']))
+            except (KeyError, TypeError, ValueError):
+                raise InvalidData('a tag is malformed') from None
+            if tag_uuid in tag_names:
+                raise InvalidData('a tag was listed twice')
+            tag_names[tag_uuid] = tag_name
+    if require_tag_uuids:
+        for server in servers:
+            server_id = str(uuid.UUID(server['uuid']))
+            if 'tags' in server:
+                attached = server['tags']
+                if not isinstance(attached, list):
+                    raise InvalidData('a server tag association is malformed')
+                names = set()
+                for association in attached:
+                    if not isinstance(association, dict):
+                        raise InvalidData('a server tag association is malformed')
+                    try:
+                        associated_id = str(uuid.UUID(association['uuid']))
+                    except (KeyError, TypeError, ValueError):
+                        raise InvalidData('a server tag association is malformed') from None
+                    if associated_id not in tag_names:
+                        raise InvalidData('a server references an unknown tag')
+                    names.add(tag_names[associated_id])
+                if names:
+                    result[server_id] = names
+        server_ids = {str(uuid.UUID(server['uuid'])) for server in servers}
+    else:
+        server_ids = None if servers is None else {str(uuid.UUID(server['uuid'])) for server in servers}
+    reverse = {}
+    for tag in tags:
+        tag_name = tag['name']
         for link in tag['resources']:
-            if not isinstance(link, dict):
+            if not isinstance(link, dict) or not isinstance(link.get('uuid'), str):
                 raise InvalidData('a tag is malformed')
-            if link.get('res_type') == 'servers':
-                result.setdefault(link.get('uuid'), set()).add(tag['name'])
+            try:
+                resource_id = str(uuid.UUID(link['uuid']))
+            except (TypeError, ValueError):
+                raise InvalidData('a tag is malformed') from None
+            uri = link.get('resource_uri')
+            if uri is None and link.get('res_type') in ('servers', 'server'):
+                if server_ids is None or resource_id in server_ids:
+                    reverse.setdefault(resource_id, set()).add(tag_name)
+                continue
+            if uri is None and not require_tag_uuids:
+                continue
+            if not isinstance(uri, str):
+                raise InvalidData('a tag is malformed')
+            canonical_server = re.fullmatch(r'/api/2\.0/servers/([0-9a-fA-F-]{36})/', uri)
+            if canonical_server:
+                try:
+                    uri_id = str(uuid.UUID(canonical_server.group(1)))
+                except ValueError:
+                    raise InvalidData('a tag is malformed') from None
+                if uri_id != resource_id:
+                    raise InvalidData('a tag is malformed')
+                if server_ids is not None and resource_id in server_ids:
+                    reverse.setdefault(resource_id, set()).add(tag_name)
+            elif uri.startswith('/api/2.0/servers/'):
+                raise InvalidData('a tag is malformed')
+            # A present URI is authoritative evidence: don't fall back to res_type,
+            # even when the URI is malformed or points at a different resource.
+    if servers is None:
+        return reverse
+    direct_ids = {str(uuid.UUID(server['uuid'])) for server in servers if 'tags' in server}
+    for server_id, names in reverse.items():
+        if server_id not in direct_ids:
+            result.setdefault(server_id, set()).update(names)
     return result
 
 
@@ -265,7 +334,7 @@ def read_location(location, endpoint, username, password, metadata_keys):
         return kind(api_endpoint=endpoint, username=username, password=password, login_method='basic', timeout=30)
 
     servers = read_collection(client(resource.Server), detail=True)
-    tags = tags_by_server(read_collection(client(resource.Tags)))
+    tags = tags_by_server(read_collection(client(resource.Tags)), servers)
     return [project_server(location, server, tags.get(server['uuid'], ()), metadata_keys) for server in servers]
 
 
@@ -300,7 +369,7 @@ class InventoryModule(BaseInventoryPlugin, Constructable, Cacheable):
     def _servers(self, path, cache, endpoints, username, password, metadata_keys, accounts):
         for location, expected in accounts.items():
             self._read(location, check_profile, endpoints[location], username, password, expected)
-        scope = json.dumps([2, username, sorted(endpoints.items()), metadata_keys, sorted(accounts.items())])
+        scope = json.dumps([3, username, sorted(endpoints.items()), metadata_keys, sorted(accounts.items())])
         key = f'{self.get_cache_key(path)}_{hashlib.sha256(scope.encode()).hexdigest()[:16]}'
         caching = self.get_option('cache')
         if caching and cache:

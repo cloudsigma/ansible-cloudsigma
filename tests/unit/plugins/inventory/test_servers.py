@@ -42,6 +42,35 @@ class Collections(unittest.TestCase):
             with self.subTest(pages=pages), self.assertRaises(plugin.InvalidData):
                 plugin.read_collection(Client(*pages))
 
+    def test_tags_use_server_associations_and_ignore_non_server_links(self):
+        tags = [{'uuid': UUIDS[2], 'name': 'deploy', 'resources': [
+            {'uuid': UUIDS[0], 'resource_uri': f'/api/2.0/servers/{UUIDS[0]}/', 'res_type': 'other'},
+            {'uuid': UUIDS[1], 'resource_uri': f'/api/2.0/drives/{UUIDS[1]}/', 'res_type': 'servers'}]}]
+        servers = [{'uuid': UUIDS[0], 'tags': [{'uuid': UUIDS[2], 'resource_uri': '/api/2.0/tags/'}]},
+                   {'uuid': UUIDS[1], 'tags': []}]
+        self.assertEqual({UUIDS[0]: {'deploy'}}, plugin.tags_by_server(tags, servers))
+
+    def test_tag_fallback_requires_a_matching_server_link(self):
+        tags = [{'uuid': UUIDS[2], 'name': 'deploy', 'resources': [
+            {'uuid': UUIDS[0], 'resource_uri': f'/api/2.0/servers/{UUIDS[0]}/', 'res_type': 'other'},
+            {'uuid': UUIDS[1], 'resource_uri': f'/api/2.0/drives/{UUIDS[1]}/', 'res_type': 'servers'}]}]
+        servers = [{'uuid': UUIDS[0]}, {'uuid': UUIDS[1]}]
+        self.assertEqual({UUIDS[0]: {'deploy'}}, plugin.tags_by_server(tags, servers))
+
+    def test_explicit_empty_server_tags_override_stale_reverse_links(self):
+        tags = [{'uuid': UUIDS[2], 'name': 'stale', 'resources': [
+            {'uuid': UUIDS[0], 'resource_uri': f'/api/2.0/servers/{UUIDS[0]}/', 'res_type': 'servers'}]}]
+        servers = [{'uuid': UUIDS[0], 'tags': []}, {'uuid': UUIDS[1]}]
+        self.assertEqual({}, plugin.tags_by_server(tags, servers))
+
+    def test_tag_associations_refuse_unknown_ids_and_malformed_server_uris(self):
+        for tags, servers in (
+            ([{'uuid': UUIDS[2], 'name': 'x', 'resources': []}], [{'uuid': UUIDS[0], 'tags': [{'uuid': UUIDS[3]}]}]),
+            ([{'uuid': UUIDS[2], 'name': 'x', 'resources': [{'uuid': UUIDS[0], 'resource_uri': '/api/2.0/servers/bad/'}]}], [{'uuid': UUIDS[0]}]),
+        ):
+            with self.subTest(tags=tags, servers=servers), self.assertRaises(plugin.InvalidData):
+                plugin.tags_by_server(tags, servers)
+
 
 class Addresses(unittest.TestCase):
     def test_every_interface_is_considered(self):
