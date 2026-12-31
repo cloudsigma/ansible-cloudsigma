@@ -13,6 +13,8 @@ jobs:
         include:
           - ansible: '2.20'
             python: '3.12'
+          - ansible: '2.21'
+            python: '3.12'
           - ansible: '2.22'
             python: '3.14'
     steps:
@@ -33,7 +35,7 @@ jobs:
         run: python -B tests/installed/test_installed.py -v
       - name: Sanity checks on the built collection
         run: |
-          ansible-galaxy collection build --output-path "$RUNNER_TEMP/build"
-          ansible-galaxy collection install "$RUNNER_TEMP"/build/*.tar.gz --offline -p "$RUNNER_TEMP/sanity"
+          python ci/build_collection.py "$RUNNER_TEMP/build"
+          ansible-galaxy collection install "$RUNNER_TEMP"/build/cloudsigma-cloudsigma-1.0.0.tar.gz --offline -p "$RUNNER_TEMP/sanity"
           cd "$RUNNER_TEMP/sanity/ansible_collections/cloudsigma/cloudsigma"
           ansible-test sanity --venv --python ${{ matrix.python }}

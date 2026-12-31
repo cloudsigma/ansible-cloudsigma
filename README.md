@@ -8,9 +8,15 @@ You need ansible-core 2.20 or later and the CloudSigma Python SDK in the same Py
 
 ```sh
 python -m pip install 'cloudsigma>=3.1.3'
-ansible-galaxy collection build
-ansible-galaxy collection install cloudsigma-cloudsigma-1.0.0.tar.gz
+python ci/build_collection.py dist
+ansible-galaxy collection install --offline dist/cloudsigma-cloudsigma-1.0.0.tar.gz
 ```
+
+The build helper stages only `galaxy.yml`, `LICENSE`, `README.md`,
+`meta/runtime.yml`, and `plugins/inventory/servers.py` before invoking
+`ansible-galaxy`. It refuses existing output directories and missing or
+symlinked inputs, and checks the archive contents, source bytes and manifest checksums.
+Use a fresh output directory for each build.
 
 ## Use
 
