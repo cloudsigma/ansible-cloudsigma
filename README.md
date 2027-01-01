@@ -13,9 +13,10 @@ ansible-galaxy collection install --offline dist/cloudsigma-cloudsigma-1.0.0.tar
 ```
 
 The build helper stages only `galaxy.yml`, `LICENSE`, `README.md`,
-`meta/runtime.yml`, and `plugins/inventory/servers.py` before invoking
-`ansible-galaxy`. It refuses existing output directories and missing or
-symlinked inputs, and checks the archive contents, source bytes and manifest checksums.
+`meta/runtime.yml`, `plugins/inventory/servers.py`, and `plugins/modules/tag.py`
+before invoking `ansible-galaxy`. It refuses existing output directories and
+missing or symlinked inputs, and checks the archive contents, source bytes and
+manifest checksums.
 Use a fresh output directory for each build.
 
 ## Use
@@ -40,6 +41,24 @@ ansible-inventory -i production.cloudsigma.yml --graph
 Without that setting, Ansible only warns when an inventory fails and carries on without its hosts.
 
 Run `ansible-doc -t inventory cloudsigma.cloudsigma.servers` for every option.
+
+## Managing tags
+
+The `cloudsigma.cloudsigma.tag` module can create a tag, delete a tag, or rename an existing tag. It requires a pinned `profile_uuid` for the authenticated login profile, and accepts only built-in location codes (never an arbitrary endpoint). Credentials are module parameters marked `no_log`; store them with Ansible Vault. When selecting by name, more than one match is an error; use `uuid` to disambiguate. Ansible playbook `--check` reports intended changes without applying them.
+
+```yaml
+- name: Ensure web tag exists
+  cloudsigma.cloudsigma.tag:
+    location: zrh
+    username: "{{ cloudsigma_username }}"
+    password: "{{ cloudsigma_password }}"
+    profile_uuid: "{{ cloudsigma_profile_uuid }}"
+    name: web
+    state: present
+  no_log: true
+```
+
+To rename, specify `uuid` and `new_name` (rename by name is rejected because it is not convergent on a second run). To remove, specify `uuid` or an unambiguous `name` and `state: absent`. The returned `tag` contains only UUID and name; API bodies and secret fields are not returned.
 
 ## What you get
 

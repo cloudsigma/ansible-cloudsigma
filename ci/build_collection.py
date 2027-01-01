@@ -11,8 +11,9 @@ import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ('LICENSE', 'README.md', 'meta/runtime.yml', 'plugins/inventory/servers.py')
-DIRS = {'meta', 'plugins', 'plugins/inventory'}
+SOURCES = ('LICENSE', 'README.md', 'meta/runtime.yml', 'plugins/inventory/servers.py',
+           'plugins/modules/tag.py')
+DIRS = {'meta', 'plugins', 'plugins/inventory', 'plugins/modules'}
 
 
 def require(condition, message):
