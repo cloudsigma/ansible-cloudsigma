@@ -1,0 +1,20 @@
+namespace: cloudsigma
+name: cloudsigma
+version: 1.0.0
+readme: README.md
+authors:
+  - CloudSigma (https://www.cloudsigma.com)
+description: Dynamic inventory for CloudSigma servers
+license_file: LICENSE
+tags: [cloud, inventory, cloudsigma]
+repository: https://github.com/cloudsigma/ansible-cloudsigma
+documentation: https://github.com/cloudsigma/ansible-cloudsigma
+issues: https://github.com/cloudsigma/ansible-cloudsigma/issues
+build_ignore:
+  - .github
+  - .gitignore
+  - ansiblecs.py
+  - ci
+  - INSTALL.md
+  - tests
+  - requirements.txt

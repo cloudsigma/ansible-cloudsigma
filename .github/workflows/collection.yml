@@ -1,0 +1,41 @@
+name: Ansible collection
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    name: ansible-core ${{ matrix.ansible }}, Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ansible: '2.20'
+            python: '3.12'
+          - ansible: '2.21'
+            python: '3.12'
+          - ansible: '2.22'
+            python: '3.14'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '${{ matrix.python }}'
+      - name: Install hash-locked dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip --isolated install --require-hashes -r ci/collection/ansible-${{ matrix.ansible }}-py${{ matrix.python }}.lock
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Unit tests
+        run: python -B -m unittest -v tests/unit/plugins/inventory/test_servers.py tests/unit/plugins/modules/test_tag_module.py tests/unit/plugins/modules/test_tag_identity.py
+      - name: Installed collection tests
+        run: python -B tests/installed/test_installed.py -v
+      - name: Sanity checks on the built collection
+        run: |
+          python ci/build_collection.py "$RUNNER_TEMP/build"
+          ansible-galaxy collection install "$RUNNER_TEMP"/build/cloudsigma-cloudsigma-1.0.0.tar.gz --offline -p "$RUNNER_TEMP/sanity"
+          cd "$RUNNER_TEMP/sanity/ansible_collections/cloudsigma/cloudsigma"
+          ansible-test sanity --venv --python ${{ matrix.python }}
