@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
 spec = importlib.util.spec_from_file_location('tag_module', ROOT / 'plugins/modules/tag.py')
 tag = importlib.util.module_from_spec(spec)

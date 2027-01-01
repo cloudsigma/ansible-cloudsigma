@@ -1,5 +1,5 @@
 import unittest
-from tests import test_tag_module as fixture
+from tests.unit.plugins.modules import test_tag_module as fixture
 
 
 class TagIdentityTests(unittest.TestCase):

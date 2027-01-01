@@ -30,7 +30,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" -m pip --isolated install --require-hashes -r ci/collection/ansible-${{ matrix.ansible }}-py${{ matrix.python }}.lock
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Unit tests
-        run: python -B -m unittest -v tests/unit/plugins/inventory/test_servers.py tests.test_tag_module tests.test_tag_identity
+        run: python -B -m unittest -v tests/unit/plugins/inventory/test_servers.py tests/unit/plugins/modules/test_tag_module.py tests/unit/plugins/modules/test_tag_identity.py
       - name: Installed collection tests
         run: python -B tests/installed/test_installed.py -v
       - name: Sanity checks on the built collection
