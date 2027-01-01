@@ -84,7 +84,7 @@ class Installed(unittest.TestCase):
         with tarfile.open(self.artifact) as tar:
             names = {n for n in tar.getnames() if pathlib.PurePath(n).suffix}
         self.assertEqual({'MANIFEST.json', 'FILES.json', 'README.md', 'meta/runtime.yml',
-                          'plugins/inventory/servers.py'}, names)
+                          'plugins/inventory/servers.py', 'plugins/modules/tag.py'}, names)
 
     def test_documentation_renders(self):
         result = subprocess.run([BIN / 'ansible-doc', '-t', 'inventory', 'cloudsigma.cloudsigma.servers'],
